@@ -1,0 +1,26 @@
+{
+  "name": "ai-office-ugc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UGC content factory for marketplace sellers (WB/Ozon)",
+  "packageManager": "pnpm@9.12.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,api,worker -c blue,green,magenta \"pnpm dev:web\" \"pnpm dev:api\" \"pnpm dev:worker\"",
+    "dev:web": "pnpm --filter @ai-office/web dev",
+    "dev:api": "pnpm --filter @ai-office/api start:dev",
+    "dev:worker": "cd workers/render && uvicorn app.main:app --reload --port 8001",
+    "build": "pnpm --filter @ai-office/shared build && pnpm --filter @ai-office/api build && pnpm --filter @ai-office/web build",
+    "db:migrate": "pnpm --filter @ai-office/api prisma migrate dev",
+    "db:studio": "pnpm --filter @ai-office/api prisma studio",
+    "infra:up": "docker compose -f infra/docker/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2"
+  }
+}

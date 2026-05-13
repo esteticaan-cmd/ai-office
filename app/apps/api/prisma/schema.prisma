@@ -1,0 +1,169 @@
+// AI-Office UGC Factory · data model
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Tenant (brand owner / agency) ---
+
+model Brand {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  marketplace Marketplace @default(WB)
+  brandVoice  String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users    User[]
+  products Product[]
+  jobs     Job[]
+}
+
+enum Marketplace {
+  WB
+  OZON
+  YANDEX
+  OTHER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         Role     @default(OWNER)
+  brandId      String
+  brand        Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+}
+
+enum Role {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+// --- Product (the SKU we generate UGC for) ---
+
+model Product {
+  id          String   @id @default(cuid())
+  brandId     String
+  brand       Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  title       String
+  description String   @db.Text
+  category    String?
+  priceRub    Int?
+  marketplaceUrl String?
+  audience    String?  @db.Text
+  keyBenefits String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assets  Asset[]
+  scripts Script[]
+  jobs    Job[]
+}
+
+model Asset {
+  id        String    @id @default(cuid())
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  kind      AssetKind
+  url       String
+  meta      Json?
+  createdAt DateTime  @default(now())
+}
+
+enum AssetKind {
+  PRODUCT_PHOTO
+  LOGO
+  REFERENCE
+}
+
+// --- Script (LLM-generated scenario for one variant) ---
+
+model Script {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  format    Format
+  hookType  String
+  hook      String   @db.Text
+  body      String   @db.Text
+  cta       String?
+  duration  Int      @default(15)
+  voiceTag  String?
+  createdAt DateTime @default(now())
+
+  variants Variant[]
+}
+
+enum Format {
+  UGC_SELFIE
+  PRODUCT_DEMO
+  UNBOXING
+  BEFORE_AFTER
+  POV
+  TESTIMONIAL
+  PROBLEM_SOLUTION
+  TUTORIAL
+}
+
+// --- Job (one rendering batch for a product) ---
+
+model Job {
+  id        String    @id @default(cuid())
+  brandId   String
+  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  status    JobStatus @default(QUEUED)
+  totalCount  Int     @default(0)
+  doneCount   Int     @default(0)
+  failedCount Int     @default(0)
+  error     String?   @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  variants Variant[]
+}
+
+enum JobStatus {
+  QUEUED
+  GENERATING_SCRIPTS
+  RENDERING
+  DONE
+  FAILED
+}
+
+// --- Variant (one finished UGC video) ---
+
+model Variant {
+  id        String       @id @default(cuid())
+  jobId     String
+  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  scriptId  String
+  script    Script       @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  status    VariantStatus @default(QUEUED)
+  provider  String?
+  videoUrl  String?
+  thumbUrl  String?
+  durationMs Int?
+  error     String?      @db.Text
+  meta      Json?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+enum VariantStatus {
+  QUEUED
+  RENDERING
+  READY
+  FAILED
+}
