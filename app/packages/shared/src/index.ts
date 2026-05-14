@@ -13,6 +13,40 @@ export type Format =
   | 'PROBLEM_SOLUTION'
   | 'TUTORIAL';
 
+export type TrainingMethod =
+  | 'FLUX_LORA_LOCAL'
+  | 'FLUX_LORA_FAL'
+  | 'HIGGSFIELD_SOUL_ID'
+  | 'PULID_REFERENCE';
+
+export type PersonaStatus = 'DRAFT' | 'TRAINING' | 'READY' | 'FAILED';
+export type PersonaImageRole = 'TRAINING' | 'REFERENCE' | 'PREVIEW';
+
+export interface PersonaImage {
+  id: string;
+  personaId: string;
+  url: string;
+  role: PersonaImageRole;
+  caption: string | null;
+}
+
+export interface PersonaModel {
+  id: string;
+  brandId: string;
+  name: string;
+  bio: string | null;
+  gender: string | null;
+  ageRange: string | null;
+  style: string | null;
+  triggerWord: string;
+  trainingMethod: TrainingMethod;
+  status: PersonaStatus;
+  loraUrl: string | null;
+  error: string | null;
+  createdAt: string;
+  images?: PersonaImage[];
+}
+
 export interface Brand {
   id: string;
   name: string;

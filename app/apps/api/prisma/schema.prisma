@@ -20,9 +20,10 @@ model Brand {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users    User[]
-  products Product[]
-  jobs     Job[]
+  users     User[]
+  products  Product[]
+  jobs      Job[]
+  personas  PersonaModel[]
 }
 
 enum Marketplace {
@@ -89,17 +90,19 @@ enum AssetKind {
 // --- Script (LLM-generated scenario for one variant) ---
 
 model Script {
-  id        String   @id @default(cuid())
-  productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  format    Format
-  hookType  String
-  hook      String   @db.Text
-  body      String   @db.Text
-  cta       String?
-  duration  Int      @default(15)
-  voiceTag  String?
-  createdAt DateTime @default(now())
+  id              String   @id @default(cuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  personaModelId  String?
+  personaModel    PersonaModel? @relation(fields: [personaModelId], references: [id], onDelete: SetNull)
+  format          Format
+  hookType        String
+  hook            String   @db.Text
+  body            String   @db.Text
+  cta             String?
+  duration        Int      @default(15)
+  voiceTag        String?
+  createdAt       DateTime @default(now())
 
   variants Variant[]
 }
@@ -118,18 +121,20 @@ enum Format {
 // --- Job (one rendering batch for a product) ---
 
 model Job {
-  id        String    @id @default(cuid())
-  brandId   String
-  brand     Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  productId String
-  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
-  status    JobStatus @default(QUEUED)
-  totalCount  Int     @default(0)
-  doneCount   Int     @default(0)
-  failedCount Int     @default(0)
-  error     String?   @db.Text
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  brandId        String
+  brand          Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  personaModelId String?
+  personaModel   PersonaModel? @relation(fields: [personaModelId], references: [id], onDelete: SetNull)
+  status         JobStatus @default(QUEUED)
+  totalCount     Int       @default(0)
+  doneCount      Int       @default(0)
+  failedCount    Int       @default(0)
+  error          String?   @db.Text
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   variants Variant[]
 }
@@ -166,4 +171,61 @@ enum VariantStatus {
   RENDERING
   READY
   FAILED
+}
+
+// --- PersonaModel: a consistent AI actor for the brand ---
+// Built once per persona via Flux LoRA training (local GPU). Reused across all
+// products and scripts so the same face appears in every UGC video.
+
+model PersonaModel {
+  id            String   @id @default(cuid())
+  brandId       String
+  brand         Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  name          String
+  bio           String?  @db.Text   // free-form: age, vibe, voice notes
+  gender        String?
+  ageRange      String?              // "20-25", "30-40"
+  style         String?              // "casual mom", "fitness", "luxury"
+  triggerWord   String   @unique     // unique token used in prompts ("ai0_marusya")
+  trainingMethod TrainingMethod @default(FLUX_LORA_LOCAL)
+  status        PersonaStatus  @default(DRAFT)
+  loraUrl       String?              // path or s3 url to the trained .safetensors
+  trainingMeta  Json?                // steps, learning rate, last loss, etc.
+  error         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  images   PersonaImage[]
+  scripts  Script[]
+  jobs     Job[]
+}
+
+enum TrainingMethod {
+  FLUX_LORA_LOCAL    // ai-toolkit / kohya on office GPU
+  FLUX_LORA_FAL      // fal.ai cloud trainer
+  HIGGSFIELD_SOUL_ID // external persona profile
+  PULID_REFERENCE    // no training, just reference photo
+}
+
+enum PersonaStatus {
+  DRAFT       // created, no/few images yet
+  TRAINING    // worker is currently training the LoRA
+  READY       // LoRA available, can be used in jobs
+  FAILED
+}
+
+model PersonaImage {
+  id        String   @id @default(cuid())
+  personaId String
+  persona   PersonaModel @relation(fields: [personaId], references: [id], onDelete: Cascade)
+  url       String
+  role      PersonaImageRole @default(TRAINING)
+  caption   String?  @db.Text
+  createdAt DateTime @default(now())
+}
+
+enum PersonaImageRole {
+  TRAINING    // used as input to LoRA training
+  REFERENCE   // shown in UI, not necessarily in training set
+  PREVIEW     // generated post-training to verify the model
 }

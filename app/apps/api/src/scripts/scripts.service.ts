@@ -28,6 +28,13 @@ export class ScriptsService {
     const brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
     const count = dto.count ?? 12;
 
+    let persona = null;
+    if (dto.personaModelId) {
+      persona = await this.prisma.personaModel.findFirst({
+        where: { id: dto.personaModelId, brandId },
+      });
+    }
+
     const library = this.hooks.all();
     const hookPool = this.hooks.sample(count, dto.formats);
     const formatPool = dto.formats?.length
@@ -37,6 +44,7 @@ export class ScriptsService {
     const generated = await this.llm.generateScripts({
       product,
       brandVoice: brand?.brandVoice ?? null,
+      persona,
       hooks: hookPool,
       formats: formatPool,
       library,
@@ -48,6 +56,7 @@ export class ScriptsService {
         this.prisma.script.create({
           data: {
             productId,
+            personaModelId: dto.personaModelId,
             format: this.coerceFormat(g.format),
             hookType: g.hookType,
             hook: g.hook,

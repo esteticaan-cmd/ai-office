@@ -23,6 +23,7 @@ export class JobsService {
       where: { id },
       include: {
         product: true,
+        personaModel: true,
         variants: { include: { script: true }, orderBy: { createdAt: 'asc' } },
       },
     });
@@ -43,10 +44,21 @@ export class JobsService {
     });
     if (scripts.length === 0) throw new BadRequestException('no scripts selected');
 
+    let persona = null as Awaited<ReturnType<typeof this.loadPersona>>;
+    if (dto.personaModelId) {
+      persona = await this.loadPersona(brandId, dto.personaModelId);
+      if (persona.status !== 'READY') {
+        throw new BadRequestException(
+          `Persona "${persona.name}" is not ready (status: ${persona.status}). Train it first.`,
+        );
+      }
+    }
+
     const job = await this.prisma.job.create({
       data: {
         brandId,
         productId: dto.productId,
+        personaModelId: dto.personaModelId,
         status: 'RENDERING',
         totalCount: scripts.length,
         variants: {
@@ -62,6 +74,21 @@ export class JobsService {
     const photo = product.assets.find(a => a.kind === 'PRODUCT_PHOTO');
     const apiBase = process.env.API_URL ?? 'http://localhost:3001';
 
+    const personaPayload = persona && {
+      id: persona.id,
+      name: persona.name,
+      triggerWord: persona.triggerWord,
+      loraUrl: persona.loraUrl ?? undefined,
+      referenceImageUrls: persona.images
+        .filter(i => i.role === 'TRAINING' || i.role === 'REFERENCE')
+        .slice(0, 6)
+        .map(i => i.url),
+      style: persona.style ?? undefined,
+      gender: persona.gender ?? undefined,
+      ageRange: persona.ageRange ?? undefined,
+      trainingMethod: persona.trainingMethod,
+    };
+
     await Promise.all(
       job.variants.map(async v => {
         const script = scripts.find(s => s.id === v.scriptId)!;
@@ -76,6 +103,8 @@ export class JobsService {
           duration: script.duration,
           voiceTag: script.voiceTag ?? undefined,
           callbackUrl: `${apiBase}/api/jobs/callback`,
+          persona: personaPayload ?? undefined,
+          preservation: { strategy: 'auto' },
         });
         if (result.accepted) {
           await this.prisma.variant.update({
@@ -87,6 +116,17 @@ export class JobsService {
     );
 
     return this.get(brandId, job.id);
+  }
+
+  private async loadPersona(brandId: string, personaId: string) {
+    const persona = await this.prisma.personaModel.findUnique({
+      where: { id: personaId },
+      include: { images: true },
+    });
+    if (!persona || persona.brandId !== brandId) {
+      throw new ForbiddenException('Persona not found.');
+    }
+    return persona;
   }
 
   async callback(dto: RenderCallbackDto) {

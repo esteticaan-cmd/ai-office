@@ -4,6 +4,10 @@ export class CreateJobDto {
   @IsString()
   productId!: string;
 
+  @IsString()
+  @IsOptional()
+  personaModelId?: string;
+
   @IsArray()
   @IsString({ each: true })
   @ArrayMinSize(1)

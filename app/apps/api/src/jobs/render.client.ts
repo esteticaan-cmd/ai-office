@@ -11,6 +11,22 @@ export interface RenderRequest {
   duration: number;
   voiceTag?: string;
   callbackUrl: string;
+  persona?: {
+    id: string;
+    name: string;
+    triggerWord: string;
+    loraUrl?: string;
+    referenceImageUrls?: string[];
+    style?: string;
+    gender?: string;
+    ageRange?: string;
+    trainingMethod: string;
+  };
+  preservation?: {
+    // Strategy for keeping the product visually identical across frames.
+    // 'auto' lets the worker pick based on format and available env keys.
+    strategy: 'auto' | 'ip_adapter' | 'flux_kontext' | 'nano_banana';
+  };
 }
 
 @Injectable()

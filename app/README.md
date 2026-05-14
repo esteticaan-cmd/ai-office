@@ -22,15 +22,23 @@ app/
 ## Pipeline
 
 ```
-Product photo + description
+Product photo + description         AI-actor (one face for the brand)
+    ↓                                       ↓
+                                  Flux LoRA training (ai-toolkit, 15-30 min)
+                                            ↓
+LLM script generator                  persona.lora ready
+(hook library × formats)
     ↓
-LLM script generator (hook library × formats × angles)
-    ↓
-Render worker
-    ├── Local: ComfyUI (image variants) + LivePortrait (talking heads)
-    └── Cloud: Kling / Veo / Runway (image-to-video)
-    ↓
-Variant gallery → download / publish (Postiz integration planned)
+        ╭─────────────────────────────────────────────╮
+        │  Reference-frame composer                   │
+        │  - product pixel-locked (Nano Banana /      │
+        │    Flux Kontext / IP-Adapter)               │
+        │  - persona face via LoRA trigger            │
+        ╰────────────────────┬────────────────────────╯
+                             ↓
+                Image-to-video (Kling / Veo / Higgsfield)
+                             ↓
+                  Variant gallery → publish
 ```
 
 ## Quick start

@@ -12,4 +12,8 @@ export class GenerateScriptsDto {
   @ArrayMaxSize(8)
   @IsOptional()
   formats?: string[];
+
+  @IsString()
+  @IsOptional()
+  personaModelId?: string;
 }

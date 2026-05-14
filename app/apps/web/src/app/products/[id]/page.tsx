@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { api, getToken } from '@/lib/api';
-import type { Product, Script, Job } from '@ai-office/shared';
+import type { Product, Script, Job, PersonaModel } from '@ai-office/shared';
 
 type ProductDetail = Product & { assets: any[]; scripts: Script[] };
 
@@ -11,6 +11,8 @@ export default function ProductPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [product, setProduct] = useState<ProductDetail | null>(null);
+  const [personas, setPersonas] = useState<PersonaModel[]>([]);
+  const [selectedPersona, setSelectedPersona] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [selectedScripts, setSelectedScripts] = useState<Set<string>>(new Set());
   const [err, setErr] = useState<string | null>(null);
@@ -19,8 +21,12 @@ export default function ProductPage() {
   useEffect(() => {
     if (!getToken()) { router.replace('/signin'); return; }
     (async () => {
-      const p = await api<ProductDetail>(`/products/${params.id}`);
+      const [p, ps] = await Promise.all([
+        api<ProductDetail>(`/products/${params.id}`),
+        api<PersonaModel[]>('/personas'),
+      ]);
       setProduct(p);
+      setPersonas(ps);
     })();
   }, [params.id, router]);
 
@@ -29,7 +35,7 @@ export default function ProductPage() {
     try {
       const scripts = await api<Script[]>(`/products/${params.id}/scripts/generate`, {
         method: 'POST',
-        body: JSON.stringify({ count: 12 }),
+        body: JSON.stringify({ count: 12, personaModelId: selectedPersona || undefined }),
       });
       setProduct(prev => prev ? { ...prev, scripts: [...scripts, ...prev.scripts] } : prev);
     } catch (e: any) { setErr(e.message); }
@@ -52,6 +58,7 @@ export default function ProductPage() {
         method: 'POST',
         body: JSON.stringify({
           productId: params.id,
+          personaModelId: selectedPersona || undefined,
           scriptIds: Array.from(selectedScripts),
         }),
       });
@@ -70,6 +77,27 @@ export default function ProductPage() {
       <p className="text-slate-600 mt-2">{product.description}</p>
 
       <section className="mt-8">
+        <div className="bg-white border border-slate-200 rounded-lg p-4 mb-4">
+          <label className="block text-sm font-medium text-slate-700 mb-2">AI-актёр (одно лицо во всех роликах)</label>
+          <select
+            value={selectedPersona}
+            onChange={e => setSelectedPersona(e.target.value)}
+            className="input"
+          >
+            <option value="">— без персоны (только товар) —</option>
+            {personas.map(p => (
+              <option key={p.id} value={p.id} disabled={p.status !== 'READY'}>
+                {p.name} {p.status !== 'READY' ? `(${p.status})` : '✓'}
+              </option>
+            ))}
+          </select>
+          {personas.length === 0 && (
+            <p className="text-xs text-slate-500 mt-2">
+              Создай актёра в <a href="/personas" className="text-brand-accent hover:underline">разделе AI-актёров</a> — и его лицо будет в каждом ролике.
+            </p>
+          )}
+        </div>
+
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Сценарии ({product.scripts.length})</h2>
           <div className="flex gap-2">

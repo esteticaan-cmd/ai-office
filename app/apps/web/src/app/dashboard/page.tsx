@@ -50,7 +50,10 @@ export default function Dashboard() {
           <h1 className="text-2xl font-semibold">{brand?.name}</h1>
           <p className="text-sm text-slate-500">Маркетплейс: {brand?.marketplace}</p>
         </div>
-        <button onClick={() => { setToken(null); router.push('/'); }} className="text-sm text-slate-500 hover:text-slate-800">Выйти</button>
+        <div className="flex items-center gap-4">
+          <Link href="/personas" className="text-sm font-medium text-brand-accent hover:underline">AI-актёры</Link>
+          <button onClick={() => { setToken(null); router.push('/'); }} className="text-sm text-slate-500 hover:text-slate-800">Выйти</button>
+        </div>
       </header>
 
       <section>

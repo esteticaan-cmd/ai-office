@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import OpenAI from 'openai';
-import type { Product } from '@prisma/client';
+import type { Product, PersonaModel } from '@prisma/client';
 import { Hook, FormatSpec, HookLibrary } from './hook-library.service';
 
 export interface GeneratedScript {
@@ -31,6 +31,7 @@ export class LlmService {
   async generateScripts(args: {
     product: Product;
     brandVoice?: string | null;
+    persona?: PersonaModel | null;
     hooks: Hook[];
     formats: FormatSpec[];
     library: HookLibrary;
@@ -86,13 +87,18 @@ export class LlmService {
   private userPrompt(args: {
     product: Product;
     brandVoice?: string | null;
+    persona?: PersonaModel | null;
     hooks: Hook[];
     formats: FormatSpec[];
     count: number;
   }): string {
-    const { product, brandVoice, hooks, formats, count } = args;
+    const { product, brandVoice, persona, hooks, formats, count } = args;
     return JSON.stringify({
-      task: `Сгенерируй ${count} различных сценариев для этого товара. Каждый сценарий должен использовать ОДИН хук из списка и ОДИН формат из списка. Разнообразь форматы и типы хуков.`,
+      task: `Сгенерируй ${count} различных сценариев для этого товара. Каждый сценарий должен использовать ОДИН хук из списка и ОДИН формат из списка. Разнообразь форматы и типы хуков. ${
+        persona
+          ? `Все сценарии — для одной и той же AI-актрисы/актёра: ${persona.name}. В каждом сценарии говорит и действует именно этот персонаж, его манера и стиль сохраняются от ролика к ролику.`
+          : ''
+      }`,
       product: {
         title: product.title,
         description: product.description,
@@ -102,6 +108,15 @@ export class LlmService {
         keyBenefits: product.keyBenefits,
       },
       brandVoice: brandVoice || 'нейтральный, дружелюбный',
+      persona: persona
+        ? {
+            name: persona.name,
+            bio: persona.bio,
+            gender: persona.gender,
+            ageRange: persona.ageRange,
+            style: persona.style,
+          }
+        : null,
       hooks,
       formats,
     });
